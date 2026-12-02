@@ -25,6 +25,7 @@ import {
   stepRange,
 } from "../../shared/logic/fieldLogic";
 import { resolveIconName } from "../../shared/logic/icons";
+import { buttonSendState } from "../../shared/logic/button-state";
 import {
   finiteNumber,
   formatNumber,
@@ -848,7 +849,7 @@ export function EditableTable({ props }: { props: Props }) {
 }
 
 export function Button({ props }: { props: Props }) {
-  const { theme, run, queued } = useUiRuntime();
+  const { theme, run, queued, answer, superseded } = useUiRuntime();
   const label = text(props.label);
   const variant = text(props.variant) || "secondary";
   const rawIcon = optionalText(props.icon);
@@ -861,6 +862,11 @@ export function Button({ props }: { props: Props }) {
   // A button whose actions only queue shows as pressed while its text is in the reply.
   const queueTexts = actions.flatMap((action) => (action.type === "queue" ? [action.text] : []));
   const isQueued = queueTexts.length > 0 && queueTexts.every((t) => queued(`queue:${t}`) !== null);
+  // Once the block has replied, its Send buttons stop being pressable: the one that went out
+  // shows a check, the others dim, so a handled card doesn't read as still waiting.
+  const sendState = buttonSendState(actions, answer, superseded);
+  const isChosen = sendState === "chosen";
+  const isDone = sendState !== "open";
 
   const bg =
     variant === "primary"
@@ -876,10 +882,12 @@ export function Button({ props }: { props: Props }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: isQueued }}
+      accessibilityState={{ selected: isQueued || isChosen, disabled: isDone }}
+      disabled={isDone}
       onPress={() => void run(actions)}
       style={{
         alignSelf: "flex-start",
+        opacity: sendState === "locked" ? 0.45 : 1,
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
@@ -891,7 +899,7 @@ export function Button({ props }: { props: Props }) {
         borderColor: variant === "secondary" ? theme.colors.border : bg,
       }}
     >
-      {isQueued ? <Icon name="Check" size={14} color={fg} /> : iconName ? <Icon name={iconName} size={14} color={fg} /> : null}
+      {isQueued || isChosen ? <Icon name="Check" size={14} color={fg} /> : iconName ? <Icon name={iconName} size={14} color={fg} /> : null}
       <Text style={{ color: fg, fontSize: 12.5, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
